@@ -6,6 +6,13 @@
 <meta name="theme-color" content="#ffffff">
 <title>야르동아리</title>
 <meta name="description" content="야르동아리 맛집 지도 — 부경대·경성대 근처, 친구들끼리 만드는 맛집 리뷰 지도">
+<!-- 휴대폰 홈 화면에 추가했을 때의 이름·아이콘 (앱처럼 주소창 없이 열림) -->
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-title" content="야르동아리">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='13' fill='%23e5482d'/%3E%3Ccircle cx='16' cy='16' r='5' fill='white'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 <style>
@@ -147,6 +154,17 @@
   .mem-list li > button:hover { background:#f7f7f8; }
   .gone strong, .gone .stars { color:var(--sub); }
   .gone .swatch { background:#c5cad1; }
+  /* 네이버 지도로 옮기기 */
+  .nx-progress { margin:0; font-weight:700; color:var(--ink); }
+  .nx-sec { border-top:1px solid var(--line); padding-top:10px; }
+  .nx-head { display:flex; align-items:center; margin:0; font-size:16px; }
+  .nx-sec > .sub { margin:2px 0 6px; }
+  .nx-list { list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:4px; }
+  .nx-list li { display:flex; align-items:center; gap:8px; padding:6px 0; }
+  .nx-check { flex:1; min-width:0; display:flex; align-items:center; gap:8px; cursor:pointer; }
+  .nx-check input { width:22px; height:22px; flex:none; accent-color:var(--accent); }
+  .nx-name { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-weight:600; }
+  .nx-list li.done .nx-name { color:var(--gray); text-decoration:line-through; }
 
   /* ===== 아래에서 올라오는 창 (리뷰 보기·쓰기·로그인 안내) ===== */
   .modal { position:fixed; inset:0; z-index:10; background:rgba(15,17,20,.45); display:flex; align-items:flex-end; justify-content:center; }
@@ -227,6 +245,7 @@
     <div class="chips" role="group" aria-label="종류와 작성자">
       <button type="button" class="chip" data-cat="FD6" aria-pressed="true">음식점</button>
       <button type="button" class="chip" data-cat="CE7" aria-pressed="true">카페</button>
+      <label class="chip select"><span class="sr">평점</span><select id="ratingSel"><option value="">모든 평점</option></select></label>
       <label class="chip select"><span class="sr">작성자</span><select id="authorSel"><option value="">모든 작성자</option></select></label>
     </div>
   </header>
@@ -256,7 +275,7 @@
 
   <!-- 파일을 고칠 때마다 ?v= 숫자를 올리면 브라우저가 예전 파일을 쓰지 않아요 -->
   <script src="config.js?v=5"></script>
-  <script type="module" src="data.js?v=5"></script>
-  <script src="app.js?v=8"></script>
+  <script type="module" src="data.js?v=6"></script>
+  <script src="app.js?v=10"></script>
 </body>
 </html>

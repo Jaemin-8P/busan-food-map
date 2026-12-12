@@ -135,6 +135,23 @@ if (C.FIREBASE && C.FIREBASE.apiKey) {
     removeMember(email) {
       return deleteDoc(doc(db, 'members', String(email).trim().toLowerCase()));
     },
+
+    // ----- 백업: 리뷰·사진·친구 명단을 한 덩어리로 (관리자 화면의 "백업 다운로드") -----
+    // 리뷰·사진은 누구나 읽을 수 있고, 친구 명단은 관리자만 읽을 수 있다 (막히면 빈 목록)
+    async exportAll() {
+      const plain = (v) => (v && typeof v.toMillis === 'function' ? new Date(v.toMillis()).toISOString() : v);
+      const dump = async (name) => (await getDocs(collection(db, name))).docs.map((d) => {
+        const x = d.data();
+        const o = { id: d.id };
+        Object.keys(x).forEach((k) => { o[k] = plain(x[k]); });
+        return o;
+      });
+      const reviews = await dump('reviews');
+      const photos = await dump('photos');
+      let members = [];
+      try { members = (await dump('members')).map((m) => m.id).sort(); } catch (e) { members = []; }
+      return { app: '야르동아리', project: C.FIREBASE.projectId, exportedAt: new Date().toISOString(), reviews, photos, members };
+    },
   });
 }
 

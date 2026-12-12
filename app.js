@@ -17,6 +17,7 @@
     seg: 'all',                      // 'all' | 'ours' | 'new'
     cats: { FD6: true, CE7: true },  // FD6 음식점, CE7 카페
     author: '',                      // 작성자 uid (빈 값 = 모두)
+    rating: '',                      // 평점 구간 'high'|'mid'|'low' (빈 값 = 모두)
     reviews: [],                     // 리뷰 전부 (Data.loadReviews)
     places: new Map(),               // 장소ID -> { placeId, name, place, reviews[] }
     placeCache: new Map(),           // 장소ID -> 카카오 장소 | null(못 찾음) | 'error'
@@ -66,6 +67,14 @@
   const short = (s, n) => (String(s).length > n ? String(s).slice(0, n) + '…' : String(s));
   const fmt1 = (v) => Number(v).toFixed(1);
   const tier = (avg) => (avg >= C.HIGH_FROM ? 'high' : avg >= C.LOW_BELOW ? 'mid' : 'low');
+  // 평점 구간: 초록·노랑·빨강 (기준 점수는 config.js)
+  const TIERS = ['high', 'mid', 'low'];
+  const TIER_INFO = {
+    high: { emoji: '🟢', color: '초록', label: () => C.HIGH_FROM + '점 이상' },
+    mid: { emoji: '🟡', color: '노랑', label: () => C.LOW_BELOW + '~' + C.HIGH_FROM + '점 미만' },
+    low: { emoji: '🔴', color: '빨강', label: () => C.LOW_BELOW + '점 미만' },
+  };
+  const tierOk = (v) => !S.rating || tier(v.avg) === S.rating;
   // 날짜: 올해면 12.12, 다른 해면 2025.12.12
   function md(t) {
     const d = new Date(t);
@@ -207,7 +216,7 @@
     return { g, rs, avg, count: rs.length, place, cat: catOf(place) };
   }
   function visiblePlaces() {
-    return [...S.places.values()].map(view).filter((v) => v && v.place && S.cats[v.cat]);
+    return [...S.places.values()].map(view).filter((v) => v && v.place && S.cats[v.cat] && tierOk(v));
   }
   function reviewedIds() {
     return new Set([...S.places.values()].filter((g) => g.place && typeof g.place === 'object').map((g) => String(g.placeId)));
@@ -258,10 +267,11 @@
   function refreshGray() {
     if (!S.map) return;
     const gen = ++S.gen;
-    if (S.author) {
+    if (S.author || S.rating) {
       clearGray();
-      const name = (authorList().find((a) => a.uid === S.author) || {}).name || '';
-      hint(name + ' 님이 리뷰한 곳만 보는 중');
+      const name = S.author ? (authorList().find((a) => a.uid === S.author) || {}).name || '' : '';
+      const t = S.rating ? TIER_INFO[S.rating].emoji + ' ' + TIER_INFO[S.rating].label() : '';
+      hint(!S.rating ? name + ' 님이 리뷰한 곳만 보는 중' : (S.author ? name + ' 님 · ' : '') + t + ' 가게만 보는 중');
       return;
     }
     if (S.seg === 'ours') { clearGray(); hint(''); return; }
@@ -531,8 +541,34 @@
       h('div', { class: 'sh-body' },
         h('p', { class: 'muted', text: u.isOwner ? '관리자예요. 친구 명단을 관리할 수 있어요.' : u.isMember ? '멤버예요. 리뷰를 쓸 수 있어요.' : '아직 멤버가 아니에요.' }),
         u.isOwner ? h('button', { class: 'btn primary wide', type: 'button', text: '친구 명단 관리', onclick: openMembers }) : null,
+        u.isOwner ? h('button', { class: 'btn wide', type: 'button', text: '백업 다운로드', onclick: downloadBackup }) : null,
+        u.isOwner ? h('p', { class: 'muted', text: '리뷰·사진·친구 명단이 파일 하나로 저장돼요. 큰 업데이트 전에 한 번씩 받아두세요.' }) : null,
         !u.isMember ? h('button', { class: 'btn primary wide', type: 'button', text: '멤버 신청 방법', onclick: showNotMember }) : null,
         h('button', { class: 'btn wide', type: 'button', text: '로그아웃', onclick: () => { S.data.signOut(); closeModal(); toast('로그아웃했어요'); } }))));
+  }
+  // 리뷰·사진·친구 명단을 JSON 파일 하나로 내려받는다 (관리자에게만 버튼이 보임)
+  async function downloadBackup(e) {
+    const b = e.currentTarget;
+    b.disabled = true;
+    b.textContent = '백업 만드는 중…';
+    try {
+      const all = await S.data.exportAll();
+      const d = new Date();
+      const p2 = (n) => String(n).padStart(2, '0');
+      const fname = 'yardongari-backup-' + d.getFullYear() + p2(d.getMonth() + 1) + p2(d.getDate()) + '-' + p2(d.getHours()) + p2(d.getMinutes()) + '.json';
+      const url = URL.createObjectURL(new Blob([JSON.stringify(all)], { type: 'application/json' }));
+      const a = h('a', { href: url, download: fname, hidden: true });
+      document.body.append(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 60000);
+      toast('백업 파일을 저장했어요 (리뷰 ' + all.reviews.length + '개 · 사진 ' + all.photos.length + '장)');
+    } catch (err) {
+      toast('백업하지 못했어요: ' + (err.code || err.message));
+    } finally {
+      b.disabled = false;
+      b.textContent = '백업 다운로드';
+    }
   }
   async function openMembers() {
     const listEl = h('ul', { class: 'members' }, h('li', { class: 'muted', text: '불러오는 중…' }));
@@ -752,7 +788,7 @@
   // 추억의 가게: 리뷰는 있는데 카카오 지도에서 더 이상 찾을 수 없는 곳 (폐업·이름 변경 의심)
   // 위치를 저장하지 않으니 지도에는 원래 안 나오고, 목록에서도 "추억의 가게" 창 안에서만 보인다
   function goneList() {
-    return [...S.places.values()].map(view).filter((v) => v && v.g.place === null).sort((a, b) => lastAt(b) - lastAt(a));
+    return [...S.places.values()].map(view).filter((v) => v && v.g.place === null && tierOk(v)).sort((a, b) => lastAt(b) - lastAt(a));
   }
   function menuLine(kind, menus) {
     if (!kind && !menus.length) return null;
@@ -762,7 +798,7 @@
   }
   function renderList() {
     const live = [...S.places.values()].map(view)
-      .filter((v) => v && v.g.place !== null && (!v.place || S.cats[v.cat]));
+      .filter((v) => v && v.g.place !== null && (!v.place || S.cats[v.cat]) && tierOk(v));
     const gone = goneList();
     $('#count').textContent = String(live.filter((v) => v.place).length);
     const ol = $('#list');
@@ -782,6 +818,11 @@
         v.g.place === 'error' ? h('span', { class: 'warn', text: '확인 필요 · 위치 검색 중 오류가 났어요. 새로고침해 보세요.' }) : null));
     });
     if (!live.length) items.push(h('li', { class: 'empty', text: '조건에 맞는 리뷰 가게가 없어요.' }));
+    if (live.some((v) => v.place)) {
+      items.push(h('li', { class: 'mem-entry' }, h('button', { type: 'button', onclick: openNaverExport },
+        h('span', { class: 'row' }, h('strong', { text: '네이버 지도로 옮기기' }), h('span', { class: 'chev', text: '›' })),
+        h('span', { class: 'sub', text: '초록·노랑·빨강별로 네이버 저장 폴더에 옮겨 담기' }))));
+    }
     if (gone.length) {
       items.push(h('li', { class: 'mem-entry' }, h('button', { type: 'button', onclick: openMemories },
         h('span', { class: 'row' }, h('strong', { text: '추억의 가게 (' + gone.length + ')' }), h('span', { class: 'chev', text: '›' })),
@@ -807,6 +848,61 @@
         }))
         : h('p', { class: 'muted', text: '아직 사라진 가게가 없어요.' }))));
   }
+  // 네이버 지도로 옮기기: 네이버엔 저장 목록에 넣는 공개 기능이 없어서, 가게를 하나씩 열어 직접 저장하게 돕는다
+  // 옮긴 표시는 이 기기에만 남는다 (장소 ID만 저장)
+  const MOVED_KEY = 'naver.moved';
+  function movedSet() { try { return new Set(JSON.parse(store.get(MOVED_KEY) || '[]').map(String)); } catch (e) { return new Set(); } }
+  function saveMoved(set) { store.set(MOVED_KEY, JSON.stringify([...set])); }
+  function openNaverExport() {
+    toggleSheet(false);
+    const moved = movedSet();
+    const all = [...S.places.values()].map(view).filter((v) => v && v.place && S.cats[v.cat]);
+    const progress = h('p', { class: 'nx-progress' });
+    const update = () => {
+      const n = all.filter((v) => moved.has(String(v.g.placeId))).length;
+      progress.textContent = all.length + '곳 중 ' + n + '곳 옮김';
+    };
+    const section = (t) => {
+      const info = TIER_INFO[t];
+      const list = all.filter((v) => tier(v.avg) === t).sort((a, b) => b.avg - a.avg || b.count - a.count);
+      return h('section', { class: 'nx-sec' },
+        h('h3', { class: 'nx-head' }, h('i', { class: 'swatch ' + t }), info.color + ' · ' + info.label() + ' (' + list.length + '곳)'),
+        h('p', { class: 'sub', text: '네이버 폴더 이름 예: 야르 ' + info.color }),
+        list.length ? h('ul', { class: 'nx-list' }, list.map((v) => {
+          const id = String(v.g.placeId);
+          const box = h('input', { type: 'checkbox', 'aria-label': v.g.name + ' 옮김 표시' });
+          box.checked = moved.has(id);
+          const li = h('li', { class: box.checked ? 'done' : null },
+            h('label', { class: 'nx-check' }, box,
+              h('span', { class: 'nx-name', text: v.g.name }),
+              h('span', { class: 'stars', text: '★ ' + fmt1(v.avg) })),
+            h('a', { class: 'btn naver small', href: naverUrl(v.g.name, v.place), target: '_blank', rel: 'noopener', text: '네이버에서 열기' }));
+          box.addEventListener('change', () => {
+            if (box.checked) moved.add(id); else moved.delete(id);
+            saveMoved(moved);
+            li.classList.toggle('done', box.checked);
+            update();
+          });
+          return li;
+        })) : h('p', { class: 'muted', text: '이 구간의 가게는 아직 없어요.' }));
+    };
+    let armed = false;
+    const reset = h('button', {
+      class: 'btn wide', type: 'button', text: '옮김 표시 모두 지우기',
+      onclick: (e) => {
+        if (!armed) { armed = true; e.currentTarget.textContent = '한 번 더 누르면 지워요'; return; }
+        saveMoved(new Set());
+        openNaverExport();
+      },
+    });
+    const who = S.author ? (authorList().find((a) => a.uid === S.author) || {}).name : '';
+    openModal(h('div', { class: 'sheet' },
+      sheetHead('네이버 지도로 옮기기', '네이버 지도에 폴더 3개(야르 초록·노랑·빨강)를 먼저 만들고, 가게마다 [네이버에서 열기] → 저장 → 폴더 고르기 → 여기서 체크하세요.'
+        + (who ? ' 지금은 ' + who + ' 님 리뷰 기준이에요.' : '')),
+      h('div', { class: 'sh-body' }, progress, TIERS.map(section)),
+      h('div', { class: 'sh-foot' }, reset)), 'tall');
+    update();
+  }
   function focusPlace(v) {
     toggleSheet(false);
     if (!v.place || !S.map) { openReviews(v.g); return; }
@@ -821,6 +917,7 @@
   }
   function setSeg(f) {
     S.seg = f;
+    if (f === 'new' && S.rating) { S.rating = ''; $('#ratingSel').value = ''; } // 안 가본 곳엔 평점이 없음
     document.querySelectorAll('.seg button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.f === f)));
     applyFilters();
   }
@@ -835,6 +932,13 @@
       applyFilters();
     }));
     $('#authorSel').addEventListener('change', (e) => { S.author = e.target.value; applyFilters(); });
+    const rsel = $('#ratingSel');
+    rsel.replaceChildren(h('option', { value: '', text: '모든 평점' }),
+      ...TIERS.map((t) => h('option', { value: t, text: TIER_INFO[t].emoji + ' ' + TIER_INFO[t].label() })));
+    rsel.addEventListener('change', (e) => {
+      S.rating = e.target.value;
+      if (S.rating && S.seg === 'new') setSeg('all'); else applyFilters();
+    });
     $('#authBtn').addEventListener('click', openAccount);
     $('#listBtn').addEventListener('click', () => toggleSheet($('#sheet').hidden));
     $('#sheetClose').addEventListener('click', () => toggleSheet(false));

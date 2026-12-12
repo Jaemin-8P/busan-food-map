@@ -607,7 +607,10 @@
         const cv = document.createElement('canvas');
         cv.width = Math.max(1, Math.round(img.naturalWidth * k));
         cv.height = Math.max(1, Math.round(img.naturalHeight * k));
-        cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
+        const ctx = cv.getContext('2d');
+        ctx.fillStyle = '#ffffff'; // 투명한 부분이 JPEG에서 검게 변하지 않게 흰 바탕
+        ctx.fillRect(0, 0, cv.width, cv.height);
+        ctx.drawImage(img, 0, 0, cv.width, cv.height);
         for (let q = 0.82; q >= 0.5; q -= 0.08) {
           const out = cv.toDataURL('image/jpeg', q);
           if (out.length < 600000) return out;
@@ -619,6 +622,7 @@
   }
   function openForm(place, existing) {
     closePopup();
+    const MAXP = C.MAX_PHOTOS || 2;
     const name = String(place.place_name || (existing && existing.placeName) || '');
     let rating = existing ? existing.rating : 0;
     const meals = new Set(existing ? existing.meals : []);
@@ -636,14 +640,15 @@
     const photoRow = h('div', { class: 'photo-row' });
     const file = h('input', { type: 'file', accept: 'image/*', multiple: true, hidden: true });
     const renderPhotos = () => {
-      photoRow.replaceChildren(
-        ...photos.map((p, i) => h('div', { class: 'thumb' }, h('img', { src: p, alt: '첨부 사진 ' + (i + 1) }),
-          h('button', { type: 'button', class: 'x light', 'aria-label': '사진 빼기', text: '×', onclick: () => { photos.splice(i, 1); photosChanged = true; renderPhotos(); } }))),
-        photos.length < 2 ? h('button', { type: 'button', class: 'add-photo', onclick: () => file.click() }, h('span', { text: '+' }), '사진 (' + photos.length + '/2)') : null
-      );
+      const kids = photos.map((p, i) => h('div', { class: 'thumb' }, h('img', { src: p, alt: '첨부 사진 ' + (i + 1) }),
+        h('button', { type: 'button', class: 'x light', 'aria-label': '사진 빼기', text: '×', onclick: () => { photos.splice(i, 1); photosChanged = true; renderPhotos(); } })));
+      if (photos.length < MAXP) {
+        kids.push(h('button', { type: 'button', class: 'add-photo', onclick: () => file.click() }, h('span', { text: '+' }), '사진 (' + photos.length + '/' + MAXP + ')'));
+      }
+      photoRow.replaceChildren(...kids); // replaceChildren 에 null 을 넘기면 "null" 글자가 찍히므로 배열로 모아서 넘김
     };
     file.addEventListener('change', async () => {
-      const files = [...file.files].slice(0, 2 - photos.length);
+      const files = [...file.files].slice(0, MAXP - photos.length);
       file.value = '';
       for (const f of files) {
         try { photos.push(await shrink(f)); photosChanged = true; } catch (e) {
@@ -697,7 +702,7 @@
         h('div', { class: 'field' }, h('span', { class: 'lbl', text: '이런 점이 좋아요' }), chipGroup(C.TAGS, tags, '좋은 점')),
         h('label', { class: 'field' }, h('span', { class: 'lbl', text: '추천 메뉴' }), menu),
         h('label', { class: 'field' }, h('span', { class: 'lbl', text: '리뷰' }), text),
-        h('div', { class: 'field' }, h('span', { class: 'lbl', text: '사진 (최대 2장)' }), photoRow, file),
+        h('div', { class: 'field' }, h('span', { class: 'lbl', text: '사진 (최대 ' + MAXP + '장)' }), photoRow, file),
         h('label', { class: 'field' }, h('span', { class: 'lbl', text: '표시할 이름' }), author),
         err),
       h('div', { class: 'sh-foot' }, saveBtn)

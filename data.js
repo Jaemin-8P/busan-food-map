@@ -79,7 +79,7 @@ if (C.FIREBASE && C.FIREBASE.apiKey) {
       if (!current) throw new Error('로그인이 필요해요');
       const rid = reviewId(input.placeId, current.uid);
       const batch = writeBatch(db);
-      const photos = input.photosChanged ? input.photos.slice(0, 2) : null;
+      const photos = input.photosChanged ? input.photos.slice(0, C.MAX_PHOTOS || 2) : null;
       const data = {
         placeId: String(input.placeId),
         placeName: String(input.placeName).slice(0, 80),

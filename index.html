@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>대연동 맛집 지도</title>
+<meta name="description" content="부경대·경성대 근처, 친구들끼리 만드는 맛집 리뷰 지도">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<style>
+  :root { --accent:#e5482d; --ink:#1d1f23; --sub:#5f6670; --line:#e3e5e8; --gray:#8d939b; --soft:#f3f4f6; }
+  * { box-sizing:border-box; }
+  [hidden] { display:none !important; }
+  html, body { margin:0; height:100%; }
+  body {
+    font:15px/1.5 "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+    color:var(--ink); background:#fff;
+    display:flex; flex-direction:column; height:100dvh; overflow:hidden;
+  }
+  button, a { -webkit-tap-highlight-color:transparent; }
+  button:focus-visible, a:focus-visible { outline:3px solid #2f6fed; outline-offset:2px; }
+
+  /* 위쪽 막대: 제목 + 필터 버튼 */
+  .bar {
+    display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px;
+    padding:10px 14px; padding-top:max(10px, env(safe-area-inset-top));
+    border-bottom:1px solid var(--line); background:#fff; z-index:2;
+  }
+  .bar h1 { flex:1 1 auto; margin:0; font-size:19px; font-weight:800; letter-spacing:-.02em; }
+  .bar h1 span { color:var(--accent); }
+  .filters { display:flex; background:var(--soft); border-radius:999px; padding:3px; }
+  .filters button {
+    border:0; background:transparent; font:inherit; font-size:14px; color:var(--sub);
+    padding:7px 13px; min-height:38px; border-radius:999px; cursor:pointer;
+  }
+  .filters button[aria-pressed="true"] { background:#fff; color:var(--ink); font-weight:700; box-shadow:0 1px 3px rgba(0,0,0,.14); }
+
+  /* 지도 영역 */
+  .stage { flex:1; position:relative; min-height:0; }
+  #map { position:absolute; inset:0; background:#eef0f2; }
+  .hint {
+    position:absolute; top:12px; left:50%; transform:translateX(-50%); z-index:3;
+    background:rgba(29,31,35,.88); color:#fff; font-size:13px; padding:8px 14px; border-radius:999px;
+    white-space:nowrap; max-width:calc(100% - 24px); overflow:hidden; text-overflow:ellipsis; pointer-events:none;
+  }
+  .notice {
+    position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); z-index:4;
+    width:min(360px, calc(100% - 32px)); background:#fff; border-radius:16px; padding:18px 18px 14px;
+    box-shadow:0 10px 30px rgba(0,0,0,.18);
+  }
+  .notice strong { display:block; font-size:17px; margin-bottom:6px; }
+  .notice p { margin:0 0 12px; color:var(--sub); font-size:14px; word-break:keep-all; }
+  .notice button { border:0; background:var(--soft); font:inherit; font-weight:600; padding:9px 14px; border-radius:10px; cursor:pointer; }
+
+  /* 회색 점: 아직 리뷰 없는 음식점 */
+  .dot {
+    position:relative; display:block; width:14px; height:14px; padding:0; cursor:pointer;
+    border-radius:50%; background:var(--gray); border:2px solid #fff; box-shadow:0 0 0 1px rgba(0,0,0,.18);
+  }
+  .dot::after { content:""; position:absolute; inset:-10px; } /* 손가락으로 누르기 쉽게 */
+
+  /* 색깔 핀: 우리 리뷰 */
+  .pinwrap { display:flex; flex-direction:column; align-items:center; }
+  .pin {
+    display:flex; align-items:center; gap:5px; cursor:pointer; white-space:nowrap;
+    background:var(--accent); color:#fff; font:inherit; font-size:13px; font-weight:700;
+    padding:6px 10px; border:2px solid #fff; border-radius:999px; box-shadow:0 2px 8px rgba(0,0,0,.28);
+  }
+  .pin b { font-weight:800; opacity:.95; }
+  .tip { width:0; height:0; border:7px solid transparent; border-top-color:var(--accent); border-bottom:0; margin-top:-1px; }
+
+  /* 핀 눌렀을 때 뜨는 카드 */
+  .pop { padding-bottom:18px; }
+  .pop.on-pin { padding-bottom:44px; }
+  .card {
+    position:relative; width:min(290px, 80vw); background:#fff; border-radius:14px;
+    box-shadow:0 8px 26px rgba(0,0,0,.22); padding:14px 14px 12px; font-size:14px;
+  }
+  .card h3 { margin:0 30px 3px 0; font-size:17px; line-height:1.3; word-break:keep-all; }
+  .card .meta { color:var(--sub); font-size:13px; }
+  .stars { color:var(--accent); font-weight:800; }
+  .card p { margin:8px 0 0; word-break:keep-all; }
+  .card .muted { color:var(--sub); font-size:13px; }
+  .card .note { font-size:12px; color:#7a4f00; background:#fff4d6; border-radius:8px; padding:7px 9px; }
+  .card .x { position:absolute; top:6px; right:6px; width:34px; height:34px; border:0; background:transparent; font-size:22px; line-height:1; color:var(--sub); cursor:pointer; border-radius:8px; }
+  .actions { display:flex; flex-wrap:wrap; gap:6px; margin-top:12px; }
+  .actions a, .actions button {
+    flex:1 1 auto; text-align:center; text-decoration:none; font:inherit; font-size:13px; font-weight:700;
+    padding:9px 10px; min-height:40px; border-radius:10px; border:1px solid var(--line); background:#fff; color:var(--ink); cursor:pointer;
+  }
+  .actions .naver { background:#03c75a; border-color:#03c75a; color:#fff; }
+  .copy { width:100%; margin-top:8px; font:12px/1.4 ui-monospace, Menlo, Consolas, monospace; padding:8px; border:1px solid var(--line); border-radius:8px; resize:none; }
+
+  /* 아래 막대 */
+  .foot {
+    display:flex; align-items:center; justify-content:space-between; gap:10px;
+    padding:10px 14px; padding-bottom:max(10px, env(safe-area-inset-bottom));
+    border-top:1px solid var(--line); background:#fff; z-index:2;
+  }
+  .list-btn { border:0; background:var(--accent); color:#fff; font:inherit; font-weight:700; padding:10px 16px; min-height:44px; border-radius:12px; cursor:pointer; }
+  .credit { color:var(--sub); font-size:12px; text-align:right; }
+
+  /* 우리 맛집 목록 */
+  .sheet {
+    position:fixed; left:0; right:0; bottom:0; z-index:6; max-height:68dvh;
+    display:flex; flex-direction:column; background:#fff; border-radius:18px 18px 0 0;
+    box-shadow:0 -10px 30px rgba(0,0,0,.2); padding-bottom:env(safe-area-inset-bottom);
+  }
+  .sheet-head { display:flex; align-items:center; justify-content:space-between; padding:14px 16px 6px; }
+  .sheet-head h2 { margin:0; font-size:17px; }
+  .sheet-head button { border:0; background:var(--soft); font:inherit; font-weight:600; padding:8px 12px; border-radius:10px; cursor:pointer; }
+  .sheet ol { list-style:none; margin:0; padding:4px 8px 14px; overflow:auto; }
+  .sheet li > button {
+    display:flex; flex-direction:column; gap:2px; width:100%; text-align:left; cursor:pointer;
+    border:0; background:transparent; font:inherit; padding:10px; border-radius:10px;
+  }
+  .sheet li > button:hover { background:#f7f7f8; }
+  .row { display:flex; justify-content:space-between; gap:10px; }
+  .sub { color:var(--sub); font-size:13px; }
+  .warn { color:#b42318; font-size:12px; }
+  .tag { align-self:flex-start; font-size:11px; color:#7a4f00; background:#fff4d6; padding:2px 7px; border-radius:6px; }
+  .empty { padding:14px 10px; color:var(--sub); font-size:14px; word-break:keep-all; }
+
+  .toast {
+    position:fixed; left:50%; bottom:calc(84px + env(safe-area-inset-bottom)); transform:translateX(-50%); z-index:8;
+    background:rgba(29,31,35,.92); color:#fff; font-size:14px; padding:10px 16px; border-radius:12px; max-width:calc(100% - 32px);
+  }
+
+  @media (max-width:420px) {
+    .bar h1 { font-size:17px; }
+    .filters { width:100%; }
+    .filters button { flex:1; padding:7px 6px; }
+  }
+</style>
+</head>
+<body>
+  <header class="bar">
+    <h1>대연동 <span>맛집</span> 지도</h1>
+    <nav class="filters" role="group" aria-label="핀 보기">
+      <button type="button" data-f="all" aria-pressed="true">전체</button>
+      <button type="button" data-f="ours" aria-pressed="false">우리 맛집</button>
+      <button type="button" data-f="new" aria-pressed="false">안 가본 곳</button>
+    </nav>
+  </header>
+
+  <div class="stage">
+    <div id="map" aria-label="지도"></div>
+    <div id="hint" class="hint" hidden></div>
+    <div id="notice" class="notice" role="alert" hidden></div>
+  </div>
+
+  <footer class="foot">
+    <button type="button" id="listBtn" class="list-btn" aria-expanded="false" aria-controls="sheet">우리 맛집 <span id="count">0</span>곳</button>
+    <small class="credit">장소 검색: 카카오맵 오픈 API</small>
+  </footer>
+
+  <section id="sheet" class="sheet" aria-label="우리 맛집 목록" hidden>
+    <div class="sheet-head">
+      <h2>우리 맛집 (별점순)</h2>
+      <button type="button" id="sheetClose">닫기</button>
+    </div>
+    <ol id="list"></ol>
+  </section>
+
+  <div id="toast" class="toast" role="status" hidden></div>
+
+  <script src="app.js"></script>
+</body>
+</html>

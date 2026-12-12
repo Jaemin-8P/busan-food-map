@@ -140,6 +140,13 @@
   .menu-line .kind { font-weight:700; color:var(--accent); }
   .warn { color:#b42318; font-size:12.5px; margin:0; }
   .empty { padding:14px 10px; color:var(--sub); font-size:14px; word-break:keep-all; }
+  .mem-entry { margin-top:8px; border-top:1px solid var(--line); padding-top:6px; }
+  .mem-entry .chev { color:var(--sub); font-size:22px; line-height:1; }
+  .mem-list { list-style:none; margin:0; padding:0; }
+  .mem-list li > button { display:flex; flex-direction:column; gap:2px; width:100%; text-align:left; cursor:pointer; border:0; background:transparent; padding:11px 4px; border-radius:10px; }
+  .mem-list li > button:hover { background:#f7f7f8; }
+  .gone strong, .gone .stars { color:var(--sub); }
+  .gone .swatch { background:#c5cad1; }
 
   /* ===== 아래에서 올라오는 창 (리뷰 보기·쓰기·로그인 안내) ===== */
   .modal { position:fixed; inset:0; z-index:10; background:rgba(15,17,20,.45); display:flex; align-items:flex-end; justify-content:center; }
@@ -250,6 +257,6 @@
   <!-- 파일을 고칠 때마다 ?v= 숫자를 올리면 브라우저가 예전 파일을 쓰지 않아요 -->
   <script src="config.js?v=5"></script>
   <script type="module" src="data.js?v=5"></script>
-  <script src="app.js?v=5"></script>
+  <script src="app.js?v=8"></script>
 </body>
 </html>

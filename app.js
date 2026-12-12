@@ -66,7 +66,20 @@
   const short = (s, n) => (String(s).length > n ? String(s).slice(0, n) + '…' : String(s));
   const fmt1 = (v) => Number(v).toFixed(1);
   const tier = (avg) => (avg >= C.HIGH_FROM ? 'high' : avg >= C.LOW_BELOW ? 'mid' : 'low');
-  const fmtDate = (t) => { if (!t) return ''; const d = new Date(t); return d.getFullYear() + '.' + (d.getMonth() + 1) + '.' + d.getDate(); };
+  // 날짜: 올해면 12.12, 다른 해면 2025.12.12
+  function md(t) {
+    const d = new Date(t);
+    return (d.getFullYear() !== new Date().getFullYear() ? d.getFullYear() + '.' : '') + (d.getMonth() + 1) + '.' + d.getDate();
+  }
+  // "작성 12.12" / 다른 날 고쳤으면 "작성 12.12 · 수정 12.14" / 같은 날 고쳤으면 "작성 12.12 · 수정됨"
+  function dateLine(r) {
+    const c = r.createdAt;
+    const u = r.updatedAt;
+    if (!c) return u ? md(u) : '';
+    if (!u || u - c < 60000) return '작성 ' + md(c);
+    const sameDay = new Date(c).toDateString() === new Date(u).toDateString();
+    return '작성 ' + md(c) + ' · ' + (sameDay ? '수정됨' : '수정 ' + md(u));
+  }
   function dongOf(p) {
     const parts = String((p && p.address_name) || '').split(' ');
     return parts.find((w, i) => i >= 2 && /[동읍면가리]$/.test(w)) || '부산 남구';
@@ -416,7 +429,7 @@
       h('div', { class: 'rv-top' },
         h('strong', { text: r.author || '익명' }),
         h('span', { class: 'stars', text: '★ ' + fmt1(r.rating) }),
-        h('span', { class: 'date', text: fmtDate(r.updatedAt || r.createdAt) })),
+        h('span', { class: 'date', text: dateLine(r) })),
       r.meals.length ? h('p', { class: 'line' }, h('b', { text: '추천 시간 ' }), r.meals.join(' · ')) : null,
       r.tags.length ? tagChips(r.tags.map((name) => ({ name, n: 1 })), false) : null,
       r.menu ? h('p', { class: 'line' }, h('b', { text: '추천 메뉴 ' }), r.menu) : null,
@@ -735,29 +748,64 @@
     refreshGray();
     renderList();
   }
+  const lastAt = (v) => Math.max(0, ...v.rs.map((r) => r.updatedAt || r.createdAt || 0));
+  // 추억의 가게: 리뷰는 있는데 카카오 지도에서 더 이상 찾을 수 없는 곳 (폐업·이름 변경 의심)
+  // 위치를 저장하지 않으니 지도에는 원래 안 나오고, 목록에서도 "추억의 가게" 창 안에서만 보인다
+  function goneList() {
+    return [...S.places.values()].map(view).filter((v) => v && v.g.place === null).sort((a, b) => lastAt(b) - lastAt(a));
+  }
+  function menuLine(kind, menus) {
+    if (!kind && !menus.length) return null;
+    return h('span', { class: 'menu-line' },
+      kind ? h('b', { class: 'kind', text: kind }) : null,
+      menus.length ? h('span', { text: (kind ? ' · ' : '') + '메뉴: ' + menus.join(', ') }) : null);
+  }
   function renderList() {
-    const all = [...S.places.values()].map(view).filter((v) => v && (!v.place || S.cats[v.cat]));
-    $('#count').textContent = String(all.filter((v) => v.place).length);
+    const live = [...S.places.values()].map(view)
+      .filter((v) => v && v.g.place !== null && (!v.place || S.cats[v.cat]));
+    const gone = goneList();
+    $('#count').textContent = String(live.filter((v) => v.place).length);
     const ol = $('#list');
-    if (!all.length) {
+    if (!live.length && !gone.length) {
       ol.replaceChildren(h('li', { class: 'empty', text: S.reviews.length ? '조건에 맞는 리뷰가 없어요.' : '아직 리뷰가 없어요. 지도를 확대해서 가 본 가게를 누르고 "리뷰 쓰기"를 눌러보세요.' }));
       return;
     }
-    all.sort((a, b) => b.avg - a.avg || b.count - a.count);
-    ol.replaceChildren(...all.map((v) => {
+    live.sort((a, b) => (!a.place) - (!b.place) || b.avg - a.avg || b.count - a.count);
+    const items = live.map((v) => {
       const { tags, menus } = summaryBits(v.rs);
-      const kind = v.place ? shortCat(v.place.category_name) : '';
       return h('li', null, h('button', { type: 'button', onclick: () => focusPlace(v) },
         h('span', { class: 'row' },
           h('strong', null, h('i', { class: 'swatch ' + tier(v.avg) }), v.g.name),
           h('span', { class: 'stars', text: '★ ' + fmt1(v.avg) + ' (' + v.count + ')' })),
-        kind || menus.length ? h('span', { class: 'menu-line' },
-          kind ? h('b', { class: 'kind', text: kind }) : null,
-          menus.length ? h('span', { text: (kind ? ' · ' : '') + '추천 ' + menus.join(', ') }) : null) : null,
+        menuLine(v.place ? shortCat(v.place.category_name) : '', menus),
         tags.length ? h('span', { class: 'sub', text: tags.map((t) => t.name).join(' · ') }) : null,
-        v.g.place === null ? h('span', { class: 'warn', text: '확인 필요 · 카카오에서 찾을 수 없어요. 폐업했거나 이름이 바뀌었을 수 있어요.' }) : null,
         v.g.place === 'error' ? h('span', { class: 'warn', text: '확인 필요 · 위치 검색 중 오류가 났어요. 새로고침해 보세요.' }) : null));
-    }));
+    });
+    if (!live.length) items.push(h('li', { class: 'empty', text: '조건에 맞는 리뷰 가게가 없어요.' }));
+    if (gone.length) {
+      items.push(h('li', { class: 'mem-entry' }, h('button', { type: 'button', onclick: openMemories },
+        h('span', { class: 'row' }, h('strong', { text: '추억의 가게 (' + gone.length + ')' }), h('span', { class: 'chev', text: '›' })),
+        h('span', { class: 'sub', text: '지도에서 사라진, 우리가 리뷰했던 가게들' }))));
+    }
+    ol.replaceChildren(...items);
+  }
+  function openMemories() {
+    toggleSheet(false);
+    const list = goneList();
+    openModal(h('div', { class: 'sheet' },
+      sheetHead('추억의 가게 (' + list.length + ')', '지도에서 더 이상 찾을 수 없는 가게예요. 폐업했거나 이름이 바뀌었을 수 있어요. 리뷰와 사진은 그대로 남아 있어요.'),
+      h('div', { class: 'sh-body' }, list.length
+        ? h('ol', { class: 'mem-list' }, list.map((v) => {
+          const { menus } = summaryBits(v.rs);
+          const t = lastAt(v);
+          return h('li', { class: 'gone' }, h('button', { type: 'button', onclick: () => openReviews(v.g) },
+            h('span', { class: 'row' },
+              h('strong', null, h('i', { class: 'swatch' }), v.g.name),
+              h('span', { class: 'stars', text: '★ ' + fmt1(v.avg) + ' (' + v.count + ')' })),
+            menuLine('', menus),
+            t ? h('span', { class: 'sub', text: '마지막 리뷰 ' + md(t) }) : null));
+        }))
+        : h('p', { class: 'muted', text: '아직 사라진 가게가 없어요.' }))));
   }
   function focusPlace(v) {
     toggleSheet(false);

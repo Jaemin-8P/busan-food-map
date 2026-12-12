@@ -121,9 +121,44 @@
   .empty { padding:14px 10px; color:var(--sub); font-size:14px; word-break:keep-all; }
 
   .toast {
-    position:fixed; left:50%; bottom:calc(84px + env(safe-area-inset-bottom)); transform:translateX(-50%); z-index:8;
+    position:fixed; left:50%; bottom:calc(84px + env(safe-area-inset-bottom)); transform:translateX(-50%); z-index:12;
     background:rgba(29,31,35,.92); color:#fff; font-size:14px; padding:10px 16px; border-radius:12px; max-width:calc(100% - 32px);
   }
+
+  /* 편집 모드 */
+  .edit-badge { font-size:12px; font-weight:700; color:#7a4f00; background:#fff4d6; padding:5px 9px; border-radius:8px; text-decoration:none; white-space:nowrap; }
+  .actions .write { background:var(--ink); border-color:var(--ink); color:#fff; flex-basis:100%; }
+  .pending {
+    position:absolute; left:50%; bottom:14px; transform:translateX(-50%); z-index:3;
+    display:flex; align-items:center; gap:10px; white-space:nowrap;
+    background:#fff; border:2px solid var(--accent); border-radius:14px; padding:8px 8px 8px 14px; font-size:13px; font-weight:600;
+    box-shadow:0 6px 18px rgba(0,0,0,.18); max-width:calc(100% - 24px);
+  }
+  .pending button { border:0; background:var(--accent); color:#fff; font:inherit; font-weight:700; padding:8px 12px; border-radius:10px; cursor:pointer; min-height:38px; }
+  .modal { position:fixed; inset:0; z-index:10; background:rgba(15,17,20,.45); display:flex; align-items:center; justify-content:center; padding:16px; }
+  .modal-card { width:min(420px, 100%); max-height:calc(100dvh - 32px); overflow:auto; background:#fff; border-radius:18px; box-shadow:0 16px 40px rgba(0,0,0,.25); }
+  .form { display:flex; flex-direction:column; gap:12px; padding:20px; }
+  .form h2 { margin:0; font-size:19px; }
+  .form-place { margin:-6px 0 0; color:var(--accent); font-weight:700; font-size:16px; }
+  .field { display:flex; flex-direction:column; gap:6px; font-size:14px; font-weight:600; }
+  .field input[type=text], .field textarea {
+    font:inherit; font-size:16px; font-weight:400; padding:10px 12px; border:1px solid var(--line); border-radius:10px; width:100%; resize:vertical;
+  }
+  .field input:focus, .field textarea:focus { outline:2px solid var(--accent); outline-offset:0; border-color:transparent; }
+  .field input[type=range] { width:100%; accent-color:var(--accent); height:32px; }
+  .stars.big { font-size:18px; }
+  .form-actions { display:flex; gap:8px; justify-content:flex-end; flex-wrap:wrap; margin-top:4px; }
+  .form-actions button, .mini {
+    font:inherit; font-size:14px; font-weight:700; padding:10px 16px; min-height:44px; border-radius:10px;
+    border:1px solid var(--line); background:#fff; color:var(--ink); cursor:pointer;
+  }
+  .form-actions .primary { background:var(--accent); border-color:var(--accent); color:#fff; }
+  .danger { color:#b42318 !important; border-color:#f3c7c3 !important; background:#fff !important; margin-right:auto; }
+  .mini { min-height:34px; padding:6px 10px; font-size:12px; margin:0 10px 8px; }
+  .steps { margin:0; padding-left:20px; display:flex; flex-direction:column; gap:10px; font-size:15px; }
+  .primary-link { display:inline-block; background:var(--ink); color:#fff; text-decoration:none; font-weight:700; padding:9px 14px; border-radius:10px; }
+  kbd { font:12px ui-monospace, Menlo, Consolas, monospace; background:var(--soft); border:1px solid var(--line); border-bottom-width:2px; border-radius:6px; padding:2px 6px; }
+  details summary { cursor:pointer; color:var(--sub); font-size:13px; }
 
   @media (max-width:420px) {
     .bar h1 { font-size:17px; }
@@ -135,6 +170,7 @@
 <body>
   <header class="bar">
     <h1>대연동 <span>맛집</span> 지도</h1>
+    <a id="editBadge" class="edit-badge" href="#" hidden>편집 모드 · 나가기</a>
     <nav class="filters" role="group" aria-label="핀 보기">
       <button type="button" data-f="all" aria-pressed="true">전체</button>
       <button type="button" data-f="ours" aria-pressed="false">우리 맛집</button>
@@ -146,6 +182,10 @@
     <div id="map" aria-label="지도"></div>
     <div id="hint" class="hint" hidden></div>
     <div id="notice" class="notice" role="alert" hidden></div>
+    <div id="pending" class="pending" hidden>
+      <span>GitHub에 아직 저장 안 한 변경이 있어요</span>
+      <button type="button" id="pendingBtn">저장하기</button>
+    </div>
   </div>
 
   <footer class="foot">
@@ -161,8 +201,10 @@
     <ol id="list"></ol>
   </section>
 
+  <div id="modal" class="modal" hidden></div>
   <div id="toast" class="toast" role="status" hidden></div>
 
-  <script src="app.js"></script>
+  <!-- app.js를 고치면 ?v= 숫자도 올려주세요 (브라우저가 예전 파일을 쓰지 않게) -->
+  <script src="app.js?v=2"></script>
 </body>
 </html>

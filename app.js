@@ -7,7 +7,7 @@
 
 // ===== 설정: 보통 여기만 바꾸면 돼요 =====
 const CONFIG = {
-  KAKAO_JS_KEY: 'PASTE_YOUR_JAVASCRIPT_KEY_HERE', // 카카오 "JavaScript 키" (공개돼도 되는 키. REST API 키·어드민 키는 절대 X)
+  KAKAO_JS_KEY: 'e6780ae736877239c9ca8b2b487d616d', // 카카오 "JavaScript 키" (공개돼도 되는 키. REST API 키·어드민 키는 절대 X)
   CENTER: { lat: 35.137569, lng: 129.100545 },     // 처음 보이는 곳: 경성대·부경대역
   START_LEVEL: 4,      // 처음 확대 정도 (1이 가장 확대, 숫자가 클수록 넓게)
   GRAY_MAX_LEVEL: 4,   // 이 숫자 이하로 확대했을 때만 회색 점을 보여줌

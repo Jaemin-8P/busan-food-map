@@ -1,0 +1,79 @@
+rules_version = '2';
+
+// 대연동 맛집 지도 — Firestore 보안 규칙
+// Firebase 콘솔 > Firestore Database > 규칙 탭에 통째로 붙여넣고 "게시"
+//
+// 누구나: 리뷰·사진 보기
+// 친구 명단(members)에 있는 사람 + 관리자: 리뷰 쓰기
+// 리뷰 수정: 쓴 사람 본인만 / 삭제: 본인 또는 관리자
+// 친구 명단 보기·수정: 관리자만 (각자 자기가 명단에 있는지는 확인 가능)
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+    function myEmail() {
+      return request.auth.token.email.lower();
+    }
+    function isOwner() {
+      return signedIn() && myEmail() == 'OWNER_EMAIL_HERE';
+    }
+    function isMember() {
+      return signedIn() && (isOwner() || exists(/databases/$(database)/documents/members/$(myEmail())));
+    }
+
+    // 리뷰 한 건의 모양 검사
+    function validReview(d) {
+      return d.keys().hasOnly(['placeId', 'placeName', 'uid', 'author', 'rating', 'text', 'menu',
+                               'tags', 'meals', 'photoCount', 'createdAt', 'updatedAt'])
+        && d.placeId is string && d.placeId.matches('^[0-9]{1,20}$')
+        && d.placeName is string && d.placeName.size() > 0 && d.placeName.size() <= 80
+        && d.uid == request.auth.uid
+        && d.author is string && d.author.size() > 0 && d.author.size() <= 40
+        && d.rating is number && d.rating >= 0.5 && d.rating <= 5
+        && d.text is string && d.text.size() <= 1000
+        && d.menu is string && d.menu.size() <= 60
+        && d.tags is list && d.tags.size() <= 12
+        && d.meals is list && d.meals.size() <= 4
+        && d.photoCount is int && d.photoCount >= 0 && d.photoCount <= 2
+        && d.updatedAt == request.time;
+    }
+
+    match /reviews/{reviewId} {
+      allow read: if true;
+      allow create: if isMember()
+        && reviewId == request.resource.data.placeId + '_' + request.auth.uid
+        && validReview(request.resource.data)
+        && request.resource.data.createdAt == request.time;
+      allow update: if isMember()
+        && resource.data.uid == request.auth.uid
+        && validReview(request.resource.data)
+        && request.resource.data.placeId == resource.data.placeId
+        && request.resource.data.createdAt == resource.data.createdAt;
+      allow delete: if signedIn() && (resource.data.uid == request.auth.uid || isOwner());
+    }
+
+    match /photos/{photoId} {
+      allow read: if true;
+      allow create, update: if isMember()
+        && request.resource.data.keys().hasOnly(['reviewId', 'uid', 'data'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.reviewId is string
+        && request.resource.data.reviewId.matches('^[0-9]{1,20}_' + request.auth.uid + '$')
+        && (photoId == request.resource.data.reviewId + '_0' || photoId == request.resource.data.reviewId + '_1')
+        && request.resource.data.data is string
+        && request.resource.data.data.size() < 800000
+        && request.resource.data.data.matches('^data:image/jpeg;base64,[A-Za-z0-9+/=]+$');
+      allow delete: if signedIn() && (resource.data.uid == request.auth.uid || isOwner());
+    }
+
+    match /members/{email} {
+      allow get: if signedIn() && (myEmail() == email || isOwner());
+      allow list: if isOwner();
+      allow create, update: if isOwner() && request.resource.data.keys().hasOnly(['addedAt']);
+      allow delete: if isOwner();
+    }
+  }
+}

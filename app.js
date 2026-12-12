@@ -358,7 +358,7 @@
       h('div', { class: 'meta' },
         h('i', { class: 'swatch ' + t }),
         h('span', { class: 'stars', text: '★ ' + fmt1(v.avg) }),
-        h('span', { text: '\u00a0· 리뷰 ' + v.count + '개\u00a0· ' + (v.cat === 'CE7' ? '카페' : '음식점') })),
+        h('span', { text: '\u00a0· 리뷰 ' + v.count + '개\u00a0· ' + (shortCat(v.place.category_name) || (v.cat === 'CE7' ? '카페' : '음식점')) })),
       menus.length ? h('p', { class: 'line' }, h('b', { text: '추천 메뉴 ' }), menus.join(', ')) : null,
       meals.length ? h('p', { class: 'line' }, h('b', { text: '추천 시간 ' }), meals.map((m) => m.name).join(' · ')) : null,
       tags.length ? tagChips(tags, true) : null,
@@ -740,11 +740,15 @@
     }
     all.sort((a, b) => b.avg - a.avg || b.count - a.count);
     ol.replaceChildren(...all.map((v) => {
-      const { tags } = summaryBits(v.rs);
+      const { tags, menus } = summaryBits(v.rs);
+      const kind = v.place ? shortCat(v.place.category_name) : '';
       return h('li', null, h('button', { type: 'button', onclick: () => focusPlace(v) },
         h('span', { class: 'row' },
           h('strong', null, h('i', { class: 'swatch ' + tier(v.avg) }), v.g.name),
           h('span', { class: 'stars', text: '★ ' + fmt1(v.avg) + ' (' + v.count + ')' })),
+        kind || menus.length ? h('span', { class: 'menu-line' },
+          kind ? h('b', { class: 'kind', text: kind }) : null,
+          menus.length ? h('span', { text: (kind ? ' · ' : '') + '추천 ' + menus.join(', ') }) : null) : null,
         tags.length ? h('span', { class: 'sub', text: tags.map((t) => t.name).join(' · ') }) : null,
         v.g.place === null ? h('span', { class: 'warn', text: '확인 필요 · 카카오에서 찾을 수 없어요. 폐업했거나 이름이 바뀌었을 수 있어요.' }) : null,
         v.g.place === 'error' ? h('span', { class: 'warn', text: '확인 필요 · 위치 검색 중 오류가 났어요. 새로고침해 보세요.' }) : null));

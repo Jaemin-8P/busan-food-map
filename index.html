@@ -181,9 +181,10 @@
   .star { position:relative; width:44px; height:44px; }
   .star::before, .star::after { content:"★"; position:absolute; inset:0; font-size:40px; line-height:44px; text-align:center; }
   .star::before { color:#dfe2e6; }
-  .star::after { color:#f5a524; width:0; overflow:hidden; }
-  .star.full::after { width:100%; }
-  .star.half::after { width:50%; }
+  /* 색칠된 별은 위치를 그대로 두고 오른쪽을 가려서 반 별을 만든다 (폭을 줄이면 별이 왼쪽으로 밀림) */
+  .star::after { color:#f5a524; clip-path:inset(0 100% 0 0); }
+  .star.full::after { clip-path:none; }
+  .star.half::after { clip-path:inset(0 50% 0 0); }
   .star-val { font-weight:800; color:var(--accent); font-size:16px; }
   .chipset { display:flex; flex-wrap:wrap; gap:7px; }
   .pick { border:1.5px solid var(--line); background:#fff; color:var(--ink); font-size:14px; font-weight:600; padding:8px 13px; min-height:40px; border-radius:999px; cursor:pointer; }
